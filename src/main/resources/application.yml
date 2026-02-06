@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: mcp-http-proxy
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+# Server configuration
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+# Logging configuration
+logging:
+  level:
+    com.example.mcpproxy: DEBUG
+    io.modelcontextprotocol: INFO
+    org.springframework.web: INFO
+    org.springframework.security: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/mcp-proxy.log
+
+# Management endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# MCP Proxy configuration
+mcp:
+  proxy:
+    # 允许的域名白名单
+    allowed-domains:
+      - "localhost"
+      - "*.example.com"
+      - "mcp.example.com"
+
+    # 连接超时配置 (毫秒)
+    connection-timeout: 10000
+    # 请求超时配置 (毫秒)
+    request-timeout: 30000
+
+    # 客户端缓存配置
+    client-cache:
+      max-size: 100
+      expire-after-access: 30m
+
+    # 重试配置
+    retry:
+      max-attempts: 3
+      backoff-multiplier: 2.0
+
+    # 安全配置
+    security:
+      max-parameter-depth: 10
+      max-parameter-size: 1048576  # 1MB
+
+# Jackson configuration
+spring:
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: true
+    deserialization:
+      fail-on-unknown-properties: false
+
+
+
