@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -189,13 +188,14 @@ public class DefaultMcpClientManager implements McpClientManager {
      */
     private ClientWrapper createClient(String serverUrl, String transportType, long timeoutMs) {
         try {
-            URI serverUri = URI.create(serverUrl);
-
             McpSyncClient client = switch (transportType.toLowerCase()) {
-                case "http" -> createHttpClient(serverUri, timeoutMs);
-                case "sse" -> createSseClient(serverUri, timeoutMs);
+                case "http" -> createHttpClient(serverUrl, timeoutMs);
+                case "sse" -> createSseClient(serverUrl, timeoutMs);
                 default -> throw new IllegalArgumentException("不支持的传输类型: " + transportType);
             };
+
+            // 初始化客户端（执行MCP握手）
+            client.initialize();
 
             return new ClientWrapper(client, serverUrl, transportType);
 
@@ -207,11 +207,11 @@ public class DefaultMcpClientManager implements McpClientManager {
     }
 
     /**
-     * 创建HTTP传输客户端
+     * 创建HTTP传输客户端（Streamable HTTP）
      */
-    private McpSyncClient createHttpClient(URI serverUri, long timeoutMs) {
+    private McpSyncClient createHttpClient(String serverUrl, long timeoutMs) {
         HttpClientStreamableHttpTransport transport =
-            HttpClientStreamableHttpTransport.builder(serverUri).build();
+            HttpClientStreamableHttpTransport.builder(serverUrl).build();
 
         return McpClient.sync(transport)
                 .requestTimeout(Duration.ofMillis(timeoutMs))
@@ -220,11 +220,11 @@ public class DefaultMcpClientManager implements McpClientManager {
     }
 
     /**
-     * 创建SSE传输客户端
+     * 创建SSE传输客户端（Server-Sent Events）
      */
-    private McpSyncClient createSseClient(URI serverUri, long timeoutMs) {
+    private McpSyncClient createSseClient(String serverUrl, long timeoutMs) {
         HttpClientSseClientTransport transport =
-            HttpClientSseClientTransport.builder(serverUri).build();
+            HttpClientSseClientTransport.builder(serverUrl).build();
 
         return McpClient.sync(transport)
                 .requestTimeout(Duration.ofMillis(timeoutMs))

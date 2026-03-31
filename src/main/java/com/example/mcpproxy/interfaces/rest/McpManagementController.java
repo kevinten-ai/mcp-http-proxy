@@ -2,8 +2,6 @@ package com.example.mcpproxy.interfaces.rest;
 
 import com.example.mcpproxy.infrastructure.monitoring.McpMetricsService;
 import com.example.mcpproxy.infrastructure.mcp.McpClientManager;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +18,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/management")
-@Tag(name = "MCP Management", description = "MCP代理管理接口")
 public class McpManagementController {
 
     private final McpMetricsService metricsService;
@@ -35,7 +32,6 @@ public class McpManagementController {
      * 获取系统状态
      */
     @GetMapping(value = "/status", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "获取系统状态", description = "返回MCP代理系统的当前状态和指标")
     public ResponseEntity<Map<String, Object>> getSystemStatus() {
         Map<String, Object> status = new HashMap<>();
 
@@ -62,7 +58,6 @@ public class McpManagementController {
      * 获取缓存统计信息
      */
     @GetMapping(value = "/cache/stats", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "获取缓存统计", description = "返回客户端缓存的详细统计信息")
     public ResponseEntity<Map<String, Object>> getCacheStats() {
         var stats = clientManager.getCacheStats();
         Map<String, Object> cacheInfo = new HashMap<>();
@@ -81,7 +76,6 @@ public class McpManagementController {
      * 健康检查
      */
     @GetMapping("/health")
-    @Operation(summary = "健康检查", description = "检查系统健康状态")
     public ResponseEntity<Map<String, String>> health() {
         Map<String, String> health = new HashMap<>();
         health.put("status", "UP");

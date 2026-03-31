@@ -19,11 +19,6 @@ public class McpConfiguration {
      */
     private Proxy proxy = new Proxy();
 
-    /**
-     * 安全配置
-     */
-    private Security security = new Security();
-
     public Proxy getProxy() {
         return proxy;
     }
@@ -33,11 +28,7 @@ public class McpConfiguration {
     }
 
     public Security getSecurity() {
-        return security;
-    }
-
-    public void setSecurity(Security security) {
-        this.security = security;
+        return proxy.getSecurity();
     }
 
     /**
@@ -68,6 +59,11 @@ public class McpConfiguration {
          * 重试配置
          */
         private Retry retry = new Retry();
+
+        /**
+         * 安全配置
+         */
+        private Security security = new Security();
 
         // Getters and Setters
         public List<String> getAllowedDomains() {
@@ -108,6 +104,14 @@ public class McpConfiguration {
 
         public void setRetry(Retry retry) {
             this.retry = retry;
+        }
+
+        public Security getSecurity() {
+            return security;
+        }
+
+        public void setSecurity(Security security) {
+            this.security = security;
         }
     }
 

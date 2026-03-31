@@ -1,233 +1,242 @@
-# MCP HTTP Proxy
+<p align="center">
+  <img src="docs/images/banner.png" alt="MCP HTTP Proxy" width="800"/>
+</p>
 
-## 项目概述
+<h1 align="center">MCP HTTP Proxy</h1>
 
-MCP客户端代理是一个企业级的Spring Boot应用，提供Model Context Protocol (MCP) 工具调用的代理转发服务。该项目实现了HTTP请求到MCP服务器的透明代理，支持多种传输方式和完整的监控体系。
+<p align="center">
+  <strong>HTTP to MCP Protocol Bridge</strong><br/>
+  让任何 HTTP 客户端无缝调用 MCP 工具
+</p>
 
-## 技术栈
+<p align="center">
+  <img src="https://img.shields.io/badge/Java-25-blue?logo=openjdk" alt="Java 25"/>
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.3-green?logo=springboot" alt="Spring Boot"/>
+  <img src="https://img.shields.io/badge/MCP%20SDK-0.12.1-purple" alt="MCP SDK"/>
+  <img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT License"/>
+</p>
 
-- **框架**: Spring Boot 3.3.0
-- **JDK版本**: JDK 25
-- **MCP SDK**: 官方Java MCP SDK v0.12.1
-- **序列化**: Jackson
-- **日志框架**: SLF4J + Logback
+---
 
-## 核心特性
+## What is this?
 
-### 架构设计
-- **分层架构**: 接口层(interfaces)、领域层(domain)、基础设施层(infrastructure)
-- **关注点分离**: 确保代码的可维护性和可测试性
+MCP HTTP Proxy 是一个协议桥接服务，将标准的 HTTP POST 请求转换为 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 工具调用。
 
-### 代理功能
-- **透明代理**: HTTP请求到MCP服务器的透明转发
-- **多协议支持**: HTTP Streamable和Server-Sent Events (SSE)
-- **智能客户端管理**: 连接池、缓存策略、生命周期管理
+**核心场景**：你的应用只会发 HTTP 请求，但需要调用远端 MCP Server 上的工具 —— 这个代理帮你完成协议转换。
 
-### 安全机制
-- **域名白名单**: 只允许访问预定义的可信域名
-- **网络安全**: 防止访问内网地址和私有IP段
-- **参数验证**: 深度验证和安全检查
+```
+┌──────────┐    HTTP POST     ┌──────────────┐    MCP Protocol    ┌────────────┐
+│  Client   │ ───────────────→│  MCP HTTP    │ ──────────────────→│ MCP Server │
+│ (any app) │ ←───────────────│  Proxy       │ ←──────────────────│ (tools)    │
+└──────────┘    JSON Response  └──────────────┘    Tool Result     └────────────┘
+```
 
-### 性能优化
-- **异步处理**: 支持异步请求处理和连接管理
-- **超时控制**: 精细的超时配置，防止资源占用
-- **重试机制**: 智能重试策略，区分可重试和不可重试错误
+## Architecture
 
-## 快速开始
+<p align="center">
+  <img src="docs/images/architecture.png" alt="Architecture Overview" width="700"/>
+</p>
 
-### 环境要求
+项目采用经典分层架构，职责清晰：
+
+| Layer | Package | Responsibility |
+|-------|---------|---------------|
+| **Interfaces** | `interfaces.rest` | REST 控制器、请求路由、异常处理 |
+| **Domain** | `domain.service` | 业务逻辑：验证、安全检查、工具调用编排 |
+| **Infrastructure** | `infrastructure.*` | MCP SDK 集成、客户端缓存池、重试引擎、监控指标 |
+
+## Request Flow
+
+<p align="center">
+  <img src="docs/images/request-flow.png" alt="Request Processing Pipeline" width="500"/>
+</p>
+
+每个工具调用请求经历以下处理流程：
+
+1. **Parameter Validation** — `@Valid` 注解 + 深度/大小约束检查
+2. **Security Check** — 域名白名单匹配、内网 IP 拦截、协议限制（仅 HTTP/HTTPS）
+3. **Cache Lookup** — LRU 缓存池复用 MCP 客户端连接，避免重复握手
+4. **Retry with Backoff** — 指数退避重试，区分可重试（连接超时）和不可重试（协议错误）异常
+5. **MCP Tool Execution** — 通过官方 Java SDK 执行工具调用
+6. **Response + Metrics** — 统一 JSON 响应，Micrometer 指标采集
+
+## Quick Start
+
+### Prerequisites
+
 - JDK 25+
 - Maven 3.6+
 
-### 构建项目
+### Run
+
 ```bash
+# 编译
 mvn clean compile
-```
 
-### 运行项目
-```bash
+# 启动
 mvn spring-boot:run
+
+# 服务启动在 http://localhost:8080/api/v1
 ```
 
-### 打包部署
+### Try it
+
 ```bash
-mvn clean package
-java -jar target/mcp-http-proxy-1.0.0-SNAPSHOT.jar
+# 健康检查
+curl http://localhost:8080/api/v1/management/health
+
+# 调用 MCP 工具
+curl -X POST http://localhost:8080/api/v1/mcp/tools/call \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "serverUrl": "https://your-mcp-server.com",
+    "toolName": "get_weather",
+    "parameters": { "location": "Beijing" },
+    "transport": "http"
+  }'
 ```
 
-## 配置说明
+## API Reference
 
-项目配置文件位于 `src/main/resources/application.yml`，主要配置项包括：
+### `POST /api/v1/mcp/tools/call`
 
-- **服务器配置**: 端口、上下文路径
-- **MCP代理配置**: 域名白名单、超时设置、缓存配置
-- **安全配置**: 参数验证规则
-- **监控配置**: 指标收集和日志级别
+调用远端 MCP 服务器上的工具。
 
-## API接口
+**Request Body:**
 
-### 工具调用接口
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `serverUrl` | string | Yes | — | MCP 服务器 URL（http/https） |
+| `toolName` | string | Yes | — | 工具名称 |
+| `parameters` | object | Yes | — | 工具参数 |
+| `transport` | string | No | `"http"` | 传输协议：`http`（Streamable HTTP）或 `sse`（SSE） |
+| `timeout` | number | No | `30000` | 超时时间（毫秒） |
+| `headers` | object | No | — | 转发给 MCP 服务器的额外请求头 |
 
-#### 调用MCP工具
-```http
-POST /api/v1/mcp/tools/call
-Content-Type: application/json
-```
+**Success Response** `200`:
 
-**请求参数：**
-
-| 参数 | 类型 | 必需 | 描述 |
-|------|------|------|------|
-| serverUrl | string | 是 | MCP服务器URL (必须是https/http) |
-| toolName | string | 是 | 要调用的工具名称 |
-| parameters | object | 是 | 工具参数对象 |
-| transport | string | 否 | 传输协议 (http/sse), 默认为http |
-| timeout | number | 否 | 超时时间(毫秒), 默认为30000 |
-| headers | object | 否 | 额外的请求头 |
-
-**请求示例：**
-```json
-{
-  "serverUrl": "https://mcp.example.com",
-  "toolName": "get_weather",
-  "parameters": {
-    "location": "北京",
-    "unit": "celsius"
-  },
-  "transport": "http",
-  "timeout": 30000,
-  "headers": {
-    "Authorization": "Bearer token123"
-  }
-}
-```
-
-**成功响应：**
 ```json
 {
   "success": true,
-  "data": [
-    {
-      "type": "text",
-      "text": "北京今天的天气：晴天，温度25°C"
-    }
-  ],
-  "requestId": "req-1234567890",
+  "data": [{ "type": "text", "text": "Tool result here" }],
+  "requestId": "a94b7a0a-9e22-4ffb-a712-23656b180d5c",
   "processingTime": 1500,
-  "timestamp": "2025-11-27T15:30:00"
+  "timestamp": "2026-03-31T14:42:00"
 }
 ```
 
-**错误响应：**
-```json
-{
-  "success": false,
-  "error": "工具调用失败: Connection timeout",
-  "errorCode": "CONNECTION_ERROR",
-  "requestId": "req-1234567890",
-  "processingTime": 30000,
-  "timestamp": "2025-11-27T15:30:30"
-}
+**Error Responses:**
+
+| HTTP Status | `errorCode` | Scenario |
+|-------------|-------------|----------|
+| `400` | `INVALID_REQUEST` | 参数验证失败 |
+| `403` | `ACCESS_DENIED` | 服务器不在白名单内 |
+| `500` | `MCP_ERROR` | MCP 协议错误 |
+| `500` | `TIMEOUT` | 调用超时 |
+| `500` | `CONNECTION_ERROR` | 无法连接 MCP 服务器 |
+
+### Management Endpoints
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /api/v1/management/health` | 健康检查 |
+| `GET /api/v1/management/status` | 系统状态 + 调用指标 + 缓存统计 |
+| `GET /api/v1/management/cache/stats` | 客户端缓存详情 |
+| `GET /actuator/prometheus` | Prometheus 格式指标 |
+
+## Configuration
+
+核心配置项（`application.yml` 或环境变量）：
+
+```yaml
+mcp:
+  proxy:
+    allowed-domains:          # 域名白名单
+      - "localhost"
+      - "*.your-domain.com"
+    connection-timeout: 10000 # 连接超时 (ms)
+    request-timeout: 30000    # 请求超时 (ms)
+    client-cache:
+      max-size: 100           # 客户端缓存池上限
+      expire-after-access: 30 # 空闲过期 (分钟)
+    retry:
+      max-attempts: 3         # 最大重试次数
+      backoff-multiplier: 2.0 # 指数退避倍数
+    security:
+      max-parameter-depth: 10      # 参数最大嵌套深度
+      max-parameter-size: 1048576  # 参数最大体积 (1MB)
 ```
 
-### 管理接口
+**Environment Variables:**
 
-#### 系统状态查询
-```http
-GET /api/v1/management/status
-```
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MCP_PROXY_ALLOWED_DOMAINS` | `localhost,*.example.com` | 域名白名单 |
+| `MCP_PROXY_CONNECTION_TIMEOUT` | `10000` | 连接超时 (ms) |
+| `MCP_PROXY_REQUEST_TIMEOUT` | `30000` | 请求超时 (ms) |
+| `MCP_PROXY_CLIENT_CACHE_MAX_SIZE` | `100` | 缓存池上限 |
 
-**响应示例：**
-```json
-{
-  "status": "UP",
-  "timestamp": 1732702200000,
-  "metrics": {
-    "totalCalls": 1250,
-    "successfulCalls": 1180,
-    "failedCalls": 70,
-    "successRate": "94.40%"
-  },
-  "cache": {
-    "size": 8,
-    "maxSize": 100,
-    "hitCount": 2150,
-    "missCount": 180,
-    "hitRate": "92.27%",
-    "totalCreated": 25,
-    "totalEvicted": 2
-  }
-}
-```
+## Security
 
-#### 缓存统计
-```http
-GET /api/v1/management/cache/stats
-```
+内置多层安全防护：
 
-#### 健康检查
-```http
-GET /api/v1/management/health
-```
+- **Domain Whitelist** — 仅允许白名单内的 MCP 服务器域名
+- **Internal IP Block** — 自动拦截 `10.x`、`172.16-31.x`、`192.168.x` 等内网地址（防 SSRF）
+- **Protocol Restriction** — 仅允许 `http://` 和 `https://` 协议
+- **Parameter Depth Guard** — 递归检查参数嵌套深度，防止栈溢出攻击
+- **Parameter Size Limit** — 限制请求体大小，防止内存耗尽
 
-## 监控和运维
-
-项目集成了Spring Boot Actuator，提供以下监控端点：
-
-- `/actuator/health`: 健康检查
-- `/actuator/info`: 应用信息
-- `/actuator/metrics`: 性能指标
-- `/actuator/prometheus`: Prometheus格式指标
-
-## 项目结构
+## Project Structure
 
 ```
-src/
-├── main/java/com/example/mcpproxy/
-│   ├── interfaces/          # 接口层 - REST API控制器
-│   ├── domain/             # 领域层 - 业务逻辑和领域规则
-│   └── infrastructure/     # 基础设施层 - 数据访问和外部服务集成
-└── test/java/com/example/mcpproxy/
-    └── ...                 # 测试代码
+src/main/java/com/example/mcpproxy/
+├── McpHttpProxyApplication.java          # Spring Boot 入口
+├── interfaces/rest/
+│   ├── McpProxyController.java           # 工具调用 API
+│   ├── McpManagementController.java      # 管理 API
+│   └── GlobalExceptionHandler.java       # 统一异常处理
+├── domain/
+│   ├── model/
+│   │   ├── ToolCallRequest.java          # 请求模型
+│   │   └── ToolCallResponse.java         # 响应模型
+│   └── service/
+│       ├── McpProxyService.java          # 业务接口
+│       ├── DefaultMcpProxyService.java   # 核心实现
+│       └── AsyncMcpProxyService.java     # 异步支持
+└── infrastructure/
+    ├── config/
+    │   ├── McpConfiguration.java         # 配置绑定
+    │   └── AsyncConfiguration.java       # 线程池配置
+    ├── mcp/
+    │   ├── McpClientManager.java         # 客户端管理接口
+    │   ├── DefaultMcpClientManager.java  # 缓存池实现
+    │   ├── ClientWrapper.java            # 客户端包装器
+    │   └── ClientCacheStats.java         # 缓存统计
+    ├── monitoring/
+    │   └── McpMetricsService.java        # Micrometer 指标
+    └── util/
+        └── RetryTemplate.java            # 指数退避重试
 ```
 
-## 开发指南
+## Deployment
 
-### 代码规范
-- 遵循分层架构原则
-- 使用SOLID设计原则
-- 编写完整的单元测试
-- 提供清晰的代码注释
+### Docker
 
-### 测试
-```bash
-mvn test
-```
-
-### 代码检查
-```bash
-mvn verify
-```
-
-## 部署和运维
-
-### Docker部署
-
-1. **构建镜像：**
 ```bash
 mvn clean package
 docker build -t mcp-http-proxy:latest .
-```
-
-2. **运行容器：**
-```bash
 docker run -p 8080:8080 \
-  -e SPRING_PROFILES_ACTIVE=prod \
-  -e MCP_PROXY_ALLOWED_DOMAINS=your-domain.com \
+  -e MCP_PROXY_ALLOWED_DOMAINS=your-mcp-server.com \
   mcp-http-proxy:latest
 ```
 
-### Kubernetes部署
+### Docker Compose
+
+```bash
+docker-compose up -d
+```
+
+### Kubernetes
 
 ```yaml
 apiVersion: apps/v1
@@ -250,104 +259,56 @@ spec:
         ports:
         - containerPort: 8080
         env:
-        - name: SPRING_PROFILES_ACTIVE
-          value: "prod"
         - name: MCP_PROXY_ALLOWED_DOMAINS
-          value: "your-domain.com"
+          value: "your-mcp-server.com"
         resources:
-          requests:
-            memory: "512Mi"
-            cpu: "250m"
-          limits:
-            memory: "1Gi"
-            cpu: "500m"
+          requests: { memory: "512Mi", cpu: "250m" }
+          limits:   { memory: "1Gi",   cpu: "500m" }
         livenessProbe:
-          httpGet:
-            path: /management/health
-            port: 8080
+          httpGet: { path: /api/v1/management/health, port: 8080 }
           initialDelaySeconds: 60
-          periodSeconds: 30
         readinessProbe:
-          httpGet:
-            path: /management/health
-            port: 8080
+          httpGet: { path: /api/v1/management/health, port: 8080 }
           initialDelaySeconds: 30
-          periodSeconds: 10
 ```
 
-### 环境变量配置
+## Monitoring
 
-| 环境变量 | 默认值 | 描述 |
-|----------|--------|------|
-| `SPRING_PROFILES_ACTIVE` | dev | 激活的Spring配置文件 |
-| `MCP_PROXY_ALLOWED_DOMAINS` | localhost,*.example.com | 允许访问的域名白名单 |
-| `MCP_PROXY_CONNECTION_TIMEOUT` | 10000 | 连接超时时间(毫秒) |
-| `MCP_PROXY_REQUEST_TIMEOUT` | 30000 | 请求超时时间(毫秒) |
-| `MCP_PROXY_CLIENT_CACHE_MAX_SIZE` | 100 | 客户端缓存最大大小 |
-| `MCP_PROXY_SECURITY_MAX_PARAMETER_DEPTH` | 10 | 最大参数嵌套深度 |
-| `MCP_PROXY_SECURITY_MAX_PARAMETER_SIZE` | 1048576 | 最大参数大小(字节) |
+项目内置 Micrometer 指标，兼容 Prometheus + Grafana：
 
-### 监控告警
+| Metric | Type | Description |
+|--------|------|-------------|
+| `mcp.tool.calls.total` | Counter | 总调用次数 |
+| `mcp.tool.calls.success` | Counter | 成功次数 |
+| `mcp.tool.calls.error` | Counter | 失败次数 |
+| `mcp.tool.call.duration` | Timer | 调用耗时（P50/P95/P99） |
+| `mcp.client.cache.size` | Gauge | 当前缓存连接数 |
+| `mcp.client.cache.hit_rate` | Gauge | 缓存命中率 |
 
-项目集成了Prometheus指标，可以配置以下告警规则：
+**Prometheus Alert Example:**
 
 ```yaml
 groups:
-- name: mcp-proxy-alerts
+- name: mcp-proxy
   rules:
   - alert: HighErrorRate
     expr: rate(mcp_tool_calls_error_total[5m]) / rate(mcp_tool_calls_total[5m]) > 0.1
     for: 5m
-    labels:
-      severity: warning
     annotations:
-      summary: "MCP代理错误率过高"
-
-  - alert: LowCacheHitRate
-    expr: mcp_client_cache_hit_rate < 0.8
-    for: 10m
-    labels:
-      severity: warning
-    annotations:
-      summary: "MCP客户端缓存命中率过低"
+      summary: "MCP Proxy error rate > 10%"
 ```
 
-## 故障排除
+## Tech Stack
 
-### 常见问题
+| Component | Version | Purpose |
+|-----------|---------|---------|
+| Java | 25 | Runtime |
+| Spring Boot | 3.5.3 | Web Framework |
+| MCP Java SDK | 0.12.1 | MCP Protocol Client |
+| Micrometer | — | Metrics & Monitoring |
+| Jackson | — | JSON Serialization |
+| JUnit 5 + Mockito | — | Testing |
 
-1. **连接超时**
-   - 检查MCP服务器是否可访问
-   - 验证域名是否在白名单中
-   - 调整超时配置
+## License
 
-2. **缓存性能问题**
-   - 监控缓存命中率
-   - 调整缓存大小配置
-   - 检查内存使用情况
-
-3. **参数验证失败**
-   - 检查参数格式是否正确
-   - 验证参数大小是否超过限制
-   - 查看嵌套深度是否过深
-
-### 日志分析
-
-项目使用结构化日志，关键日志模式：
-
-- **工具调用**: `开始处理工具调用请求: requestId={}, serverUrl={}, toolName={}`
-- **成功调用**: `工具调用成功完成: requestId={}, processingTime={}ms`
-- **调用失败**: `工具调用失败: requestId={}, processingTime={}ms, errorCode={}`
-- **安全警告**: `拒绝访问未授权的服务器: {}`
-
-## 贡献指南
-
-1. Fork项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 创建Pull Request
-
-## 许可证
-
-本项目采用MIT许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
+[MIT](LICENSE)

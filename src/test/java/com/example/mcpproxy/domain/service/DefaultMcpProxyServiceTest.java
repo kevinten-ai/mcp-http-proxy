@@ -45,7 +45,7 @@ class DefaultMcpProxyServiceTest {
     private McpConfiguration.Security securityConfig;
 
     @Mock
-    private McpConfiguration.Proxy.Retry retryConfig;
+    private McpConfiguration.Retry retryConfig;
 
     private DefaultMcpProxyService service;
 
@@ -72,7 +72,8 @@ class DefaultMcpProxyServiceTest {
         // Given
         ToolCallRequest request = createValidRequest();
         McpSchema.CallToolResult mockResult = mock(McpSchema.CallToolResult.class);
-        when(mockResult.content()).thenReturn(List.of(Map.of("result", "success")));
+        McpSchema.TextContent textContent = new McpSchema.TextContent("success");
+        when(mockResult.content()).thenReturn(List.of(textContent));
 
         when(clientManager.getClient(anyString(), anyString(), anyLong())).thenReturn(mockClient);
         when(mockClient.callTool(any())).thenReturn(mockResult);

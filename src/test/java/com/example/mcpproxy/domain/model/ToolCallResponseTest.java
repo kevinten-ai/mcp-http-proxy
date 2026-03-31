@@ -102,7 +102,7 @@ class ToolCallResponseTest {
         // Then
         assertTrue(string.contains("ToolCallResponse"));
         assertTrue(string.contains("success=true"));
-        assertTrue(string.contains("requestId=req-123"));
+        assertTrue(string.contains("requestId='req-123'"));
         assertTrue(string.contains("processingTime=1000"));
     }
 }

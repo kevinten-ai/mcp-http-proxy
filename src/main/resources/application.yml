@@ -3,6 +3,12 @@ spring:
     name: mcp-http-proxy
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: true
+    deserialization:
+      fail-on-unknown-properties: false
 
 # Server configuration
 server:
@@ -16,7 +22,6 @@ logging:
     com.example.mcpproxy: DEBUG
     io.modelcontextprotocol: INFO
     org.springframework.web: INFO
-    org.springframework.security: DEBUG
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
@@ -54,7 +59,7 @@ mcp:
     # 客户端缓存配置
     client-cache:
       max-size: 100
-      expire-after-access: 30m
+      expire-after-access: 30
 
     # 重试配置
     retry:
@@ -65,15 +70,3 @@ mcp:
     security:
       max-parameter-depth: 10
       max-parameter-size: 1048576  # 1MB
-
-# Jackson configuration
-spring:
-  jackson:
-    serialization:
-      write-dates-as-timestamps: false
-      indent-output: true
-    deserialization:
-      fail-on-unknown-properties: false
-
-
-
