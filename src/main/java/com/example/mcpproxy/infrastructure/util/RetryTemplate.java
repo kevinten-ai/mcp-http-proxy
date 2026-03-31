@@ -3,8 +3,6 @@ package com.example.mcpproxy.infrastructure.util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.function.Supplier;
-
 /**
  * 重试模板类
  *
@@ -13,6 +11,14 @@ import java.util.function.Supplier;
 public class RetryTemplate {
 
     private static final Logger logger = LoggerFactory.getLogger(RetryTemplate.class);
+
+    /**
+     * 可抛出异常的Supplier
+     */
+    @FunctionalInterface
+    public interface ThrowingSupplier<T> {
+        T get() throws Exception;
+    }
 
     /**
      * 执行带重试的操作
@@ -24,7 +30,7 @@ public class RetryTemplate {
      * @return 操作结果
      * @throws Exception 最后一次尝试的异常
      */
-    public static <T> T executeWithRetry(Supplier<T> operation, int maxAttempts, double backoffMultiplier) throws Exception {
+    public static <T> T executeWithRetry(ThrowingSupplier<T> operation, int maxAttempts, double backoffMultiplier) throws Exception {
         Exception lastException = null;
         long delayMs = 1000; // 初始延迟1秒
 
@@ -75,22 +81,19 @@ public class RetryTemplate {
             return true;
         }
 
-        // 服务器错误（5xx）可重试
-        if (e instanceof RuntimeException) {
-            String message = e.getMessage();
-            if (message != null && message.contains("5")) {
-                return true;
-            }
-        }
-
         // MCP协议错误通常不可重试
         if (e instanceof io.modelcontextprotocol.spec.McpError) {
             return false;
         }
 
+        // 其他RuntimeException（如服务器错误）可以尝试重试
+        if (e instanceof RuntimeException) {
+            String message = e.getMessage();
+            if (message != null && (message.contains("500") || message.contains("502") || message.contains("503"))) {
+                return true;
+            }
+        }
+
         return false;
     }
 }
-
-
-

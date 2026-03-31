@@ -125,21 +125,35 @@ public class DefaultMcpProxyService implements McpProxyService {
 
         try {
             java.net.URI uri = java.net.URI.create(serverUrl);
+
+            // 只允许http和https协议
+            String scheme = uri.getScheme();
+            if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+                logger.warn("拒绝不支持的协议: {}", scheme);
+                return false;
+            }
+
             String host = uri.getHost();
 
             if (host == null) {
                 return false;
             }
 
-            // 检查是否是内网地址
-            if (isInternalAddress(host)) {
+            // 先检查域名白名单（允许localhost等白名单中的内网地址）
+            boolean domainAllowed = config.getProxy().getAllowedDomains().stream()
+                    .anyMatch(allowedDomain -> matchesDomain(host, allowedDomain));
+
+            if (!domainAllowed) {
+                return false;
+            }
+
+            // 白名单通过后，检查是否是内网地址（localhost除外）
+            if (!"localhost".equalsIgnoreCase(host) && isInternalAddress(host)) {
                 logger.warn("拒绝访问内网地址: {}", host);
                 return false;
             }
 
-            // 检查域名白名单
-            return config.getProxy().getAllowedDomains().stream()
-                    .anyMatch(allowedDomain -> matchesDomain(host, allowedDomain));
+            return true;
 
         } catch (Exception e) {
             logger.warn("解析服务器URL失败: {}", serverUrl, e);

@@ -2,6 +2,7 @@ package com.example.mcpproxy.infrastructure.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.Executor;
  */
 @Configuration
 @EnableAsync
+@EnableScheduling
 public class AsyncConfiguration implements AsyncConfigurer {
 
     @Override
@@ -33,7 +35,7 @@ public class AsyncConfiguration implements AsyncConfigurer {
         executor.setThreadNamePrefix("mcp-async-");
 
         // 拒绝策略：由调用线程处理
-        executor.setRejectedExecutionHandler(ThreadPoolTaskExecutor.CallerRunsPolicy.INSTANCE);
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy());
 
         // 空闲线程存活时间
         executor.setKeepAliveSeconds(60);

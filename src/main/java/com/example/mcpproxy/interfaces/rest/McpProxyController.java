@@ -3,8 +3,6 @@ package com.example.mcpproxy.interfaces.rest;
 import com.example.mcpproxy.domain.model.ToolCallRequest;
 import com.example.mcpproxy.domain.model.ToolCallResponse;
 import com.example.mcpproxy.domain.service.McpProxyService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/mcp")
-@Tag(name = "MCP Proxy", description = "MCP工具调用代理接口")
 public class McpProxyController {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
@@ -34,7 +31,7 @@ public class McpProxyController {
      * 调用MCP工具
      */
     @PostMapping(value = "/tools/call", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "调用MCP工具", description = "通过代理调用指定的MCP工具")
+
     public ResponseEntity<ToolCallResponse> callTool(@Valid @RequestBody ToolCallRequest request) {
         logger.info("收到工具调用请求: serverUrl={}, toolName={}, transport={}",
                    request.getServerUrl(), request.getToolName(), request.getTransport());
@@ -80,7 +77,7 @@ public class McpProxyController {
      * 健康检查接口
      */
     @GetMapping("/health")
-    @Operation(summary = "健康检查", description = "检查MCP代理服务健康状态")
+
     public ResponseEntity<String> health() {
         return ResponseEntity.ok("MCP Proxy is running");
     }
