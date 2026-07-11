@@ -1,0 +1,15 @@
+# Build output
+target/
+
+# Runtime logs
+logs/
+*.log
+
+# Local config
+.env
+.env.local
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
